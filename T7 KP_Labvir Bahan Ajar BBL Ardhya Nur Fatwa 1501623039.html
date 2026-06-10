@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>High Voltage Lab Simulator: Dielectric Breakdown Test</title>
+    <style>
+        :root {
+            /* Tema Terang Premium (Catchy & Clean) */
+            --bg-main: #f4f6f9;
+            --bg-card: #ffffff;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --border-color: #dcdde1;
+            
+            --primary: #2980b9;
+            --accent-blue: #3498db;
+            --accent-orange: #e67e22;
+            --breakdown-red: #c0392b;
+            --glass-reflection: linear-gradient(135deg, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0) 60%);
+            
+            /* Liquid Colors */
+            --fluid-mineral: rgba(241, 196, 15, 0.25);
+            --fluid-ester: rgba(46, 204, 113, 0.2);
+            --fluid-dirty-water: rgba(139, 69, 19, 0.45);
+            --fluid-dirty-carbon: rgba(52, 73, 94, 0.6);
+            
+            /* Gas Colors */
+            --gas-air: rgba(220, 225, 230, 0.2);
+            --gas-sf6: rgba(155, 89, 182, 0.2);
+            --gas-eco: rgba(26, 188, 156, 0.15);
+            --gas-vacuum: rgba(44, 62, 80, 0.1);
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: var(--bg-main);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .lab-wrapper {
+            width: 100%;
+            max-width: 1300px;
+            background: var(--bg-card);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        .lab-header {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            padding: 25px;
+            text-align: center;
+            color: #fff;
+            position: relative;
+        }
+
+        .lab-header h1 { margin: 0; font-size: 26px; letter-spacing: 0.5px; }
+        .lab-header p { margin: 8px 0 0 0; font-size: 14px; color: #bdc3c7; }
+
+        .navigation-tabs { display: flex; background: #eaedf2; border-bottom: 2px solid var(--border-color); }
+        .nav-tab {
+            flex: 1; padding: 18px; text-align: center; font-weight: bold; font-size: 14px;
+            cursor: pointer; color: var(--text-muted); transition: all 0.3s ease;
+        }
+        .nav-tab.active {
+            background: var(--bg-card); color: var(--primary); box-shadow: inset 0 4px 0 var(--primary);
+        }
+
+        .grid-panel {
+            display: grid; grid-template-columns: 1.5fr 1fr; padding: 25px; gap: 25px;
+        }
+
+        @media (max-width: 1000px) { .grid-panel { grid-template-columns: 1fr; } }
+
+        .viewport-container { display: flex; flex-direction: column; gap: 20px; }
+        
+        .dual-screen {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            background: #e0e4ec;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+        @media (max-width: 650px) { .dual-screen { grid-template-columns: 1fr; } }
+
+        .view-box {
+            background: #ffffff;
+            border-radius: 8px;
+            height: 320px;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid #bdc3c7;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .view-label {
+            position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.7);
+            color: #fff; font-size: 11px; padding: 4px 8px; border-radius: 4px; z-index: 10;
+            font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;
+        }
+
+        /* SCREEN 1: REALISTIC GARDU LISTRIK (MACRO VIEW) */
+        .substation-view {
+            width: 100%; height: 100%;
+            background: linear-gradient(to bottom, #a1c4fd 0%, #c2e9fb 100%);
+            display: flex; justify-content: center; align-items: flex-end;
+            position: relative;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .substation-view.zoom-out-effect {
+            transform: scale(0.8);
+        }
+        
+        /* Desain Struktur Fisik Gardu Utama */
+        .substation-structure {
+            width: 100%; height: 100%; position: relative;
+        }
+        
+        /* Tiang Rangka Baja Meral Grid */
+        .pylon-frame {
+            position: absolute; bottom: 0; left: 10%; width: 25px; height: 240px;
+            background: repeating-linear-gradient(45deg, #7f8c8d, #7f8c8d 5px, #95a5a6 5px, #95a5a6 10px);
+            border-left: 3px solid #5d6d7e; border-right: 3px solid #5d6d7e;
+        }
+        .pylon-frame.right { left: auto; right: 10%; }
+        
+        .cross-arm {
+            position: absolute; top: 40px; left: 5%; width: 90%; height: 8px; background: #5d6d7e;
+        }
+
+        /* Body Utama Transformator Daya Besar */
+        .transformer-real {
+            position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+            width: 130px; height: 110px; background: #4a5568; border: 3px solid #2d3748; border-radius: 6px;
+        }
+        /* Sirip Pendingin (Radiator Fins Trafo) */
+        .radiator-fins {
+            position: absolute; top: 15px; left: -12px; width: 12px; height: 80px;
+            background: repeating-linear-gradient(to bottom, #34495e, #34495e 4px, #2c3e50 4px, #2c3e50 8px);
+            border-radius: 3px 0 0 3px;
+        }
+        .radiator-fins.right { left: auto; right: -12px; border-radius: 0 3px 3px 0; }
+        
+        /* Tangki Konservator Minyak di Atas Trafo */
+        .conservator-tank {
+            position: absolute; bottom: 122px; left: 50%; transform: translateX(-80%);
+            width: 70px; height: 25px; background: #718096; border: 2px solid #2d3748; border-radius: 12px;
+        }
+
+        /* Bushing Isolator Keramik Tegangan Tinggi Bergelombang */
+        .transformer-bushing-premium {
+            position: absolute; bottom: 110px; left: 50%; transform: translateX(-50%);
+            width: 22px; height: 50px; 
+            background: repeating-linear-gradient(to bottom, #a0aec0, #a0aec0 5px, #4a5568 5px, #4a5568 10px);
+            border: 2px solid #2d3748; border-radius: 4px 4px 0 0;
+        }
+        .bushing-cap {
+            position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+            width: 12px; height: 8px; background: #ecc94b; border-radius: 50%;
+        }
+
+        /* Kabel Konduktor Udara Menggantung */
+        .overhead-wire {
+            position: absolute; top: 44px; left: 22%; width: 30%; height: 110px;
+            border-bottom: 2px solid #2d3748; border-right: 2px solid #2d3748;
+            border-radius: 0 0 40px 0; pointer-events: none;
+        }
+        .overhead-wire.right-side {
+            left: auto; right: 22%; border-right: none; border-left: 2px solid #2d3748;
+            border-radius: 0 0 0 40px;
+        }
+
+        /* SCREEN 2: CLOSE-UP INTERNAL BEJANA */
+        .bejana-zoom-container {
+            width: 100%; height: 100%; display: flex; justify-content: center; align-items: center;
+            transition: transform 0.4s ease;
+        }
+
+        .test-vessel {
+            width: 280px; height: 190px; border: 5px solid #7f8c8d; border-radius: 10px;
+            position: relative; background: var(--fluid-mineral); overflow: hidden;
+            box-shadow: inset 0 0 15px rgba(255,255,255,0.6);
+            transition: background 0.4s ease;
+        }
+        .test-vessel::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--glass-reflection); pointer-events: none; z-index: 5;
+        }
+
+        .vessel-cap {
+            position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+            width: 100px; height: 12px; background: #475569;
+        }
+        .fluid-line {
+            position: absolute; top: 25px; width: 100%; height: 2px;
+            border-top: 2px dotted rgba(0,0,0,0.25); text-align: right;
+            font-size: 8px; color: rgba(0,0,0,0.4); padding-right: 8px; box-sizing: border-box;
+        }
+
+        .shaft-assembly {
+            position: absolute; top: 85px; width: 50px; height: 12px;
+            background: linear-gradient(to bottom, #ffffff, #b2bec3); border: 1px solid #636e72;
+        }
+        .shaft-assembly.left { left: 0; border-radius: 0 3px 3px 0; }
+        .shaft-assembly.right { right: 0; border-radius: 3px 0 0 3px; }
+
+        .active-electrode {
+            position: absolute; top: 66px; width: 35px; height: 50px;
+            background: linear-gradient(135deg, #dfe6e9 0%, #b2bec3 100%);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-radius 0.3s;
+        }
+        
+        .el-shape-sphere { border-radius: 50%; width: 42px; height: 42px; top: 70px; }
+        .el-shape-plane { border-radius: 2px; width: 15px; height: 60px; top: 61px; }
+        .el-shape-needle { clip-path: polygon(0 35%, 100% 50%, 0 65%); height: 24px; top: 79px; width: 40px;}
+
+        .active-electrode.left { left: 50px; }
+        .active-electrode.right { right: 50px; }
+
+        /* Kilatan Busur Listrik */
+        .discharge-spark {
+            position: absolute; top: 88px; left: 50%; transform: translateX(-50%);
+            height: 20px; background: #ffffff; z-index: 100; opacity: 0;
+            box-shadow: 0 0 15px #fff, 0 0 30px #3498db, 0 0 60px #e74c3c;
+            clip-path: polygon(0% 50%, 15% 10%, 28% 85%, 42% 5%, 60% 95%, 72% 15%, 88% 80%, 100% 50%, 85% 70%, 68% 25%, 55% 80%, 38% 15%, 22% 70%, 12% 30%);
+        }
+        @keyframes arc-blast { 0%, 100% { opacity: 1; transform: translateX(-50%) scaleY(1.5); } 50% { opacity: 0.6; transform: translateX(-50%) scaleY(0.8); } }
+        .discharge-spark.ignited { opacity: 1; animation: arc-blast 0.04s infinite; }
+
+        /* Gardu Induk Spark Flash di Bushing Utama */
+        .substation-spark {
+            position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%);
+            width: 40px; height: 40px; background: #fff; border-radius: 50%; opacity: 0; z-index: 10;
+            box-shadow: 0 0 30px 15px #fff, 0 0 60px 30px #e74c3c;
+        }
+        .substation-spark.ignited { opacity: 1; animation: arc-blast 0.05s infinite; }
+
+        .shock-blitz {
+            position: absolute; width: 100%; height: 100%; background: #fff;
+            opacity: 0; pointer-events: none; z-index: 200; transition: opacity 0.1s ease;
+        }
+
+        /* CONTROL DASHBOARD */
+        .control-dashboard { display: flex; flex-direction: column; gap: 15px; }
+
+        .telemetry-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .readout-card {
+            background: #f8f9fa; padding: 15px; border-radius: 10px; border: 1px solid var(--border-color);
+            text-align: center; font-family: monospace;
+        }
+        .readout-title { font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: bold; }
+        .readout-num { font-size: 26px; font-weight: bold; margin-top: 6px; color: #27ae60; }
+
+        /* OSCILLOSCOPE MONITOR */
+        .scope-card { background: #1e272e; border-radius: 10px; padding: 12px; color: #fff; }
+        .scope-screen {
+            width: 100%; height: 75px; background: #0b0f19; position: relative;
+            border-radius: 6px; overflow: hidden; border: 1px solid #2f3640;
+        }
+        .scope-gridline {
+            position: absolute; width: 100%; height: 100%;
+            background-size: 20px 20px;
+            background-image: linear-gradient(to right, rgba(0,255,204,0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(0,255,204,0.05) 1px, transparent 1px);
+        }
+        .scope-wave {
+            position: absolute; bottom: 0; left: 0; height: 100%; width: 0%;
+            border-right: 3px solid #00ffcc; background: linear-gradient(to top, rgba(0,255,204,0.15), transparent);
+            transition: width 0.05s linear;
+        }
+
+        .parameter-section {
+            background: #f8f9fa; padding: 16px; border-radius: 10px;
+            border-left: 4px solid var(--primary); border-top: 1px solid var(--border-color);
+            border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);
+        }
+        .parameter-section h3 { margin: 0 0 12px 0; font-size: 14px; text-transform: uppercase; color: #34495e; }
+        
+        .menu-row { margin-bottom: 12px; }
+        .menu-row:last-child { margin-bottom: 0; }
+        .menu-row label { display: block; font-size: 12px; margin-bottom: 6px; color: #616a6b; font-weight: 500; }
+
+        select, input[type="range"] {
+            width: 100%; padding: 10px; background: #fff; color: var(--text-main);
+            border: 1px solid #ccc; border-radius: 6px; font-size: 13px; box-sizing: border-box;
+        }
+        input[type="range"] { padding: 5px 0; accent-color: var(--primary); }
+
+        .action-button {
+            background: var(--accent-orange); color: white; border: none; padding: 15px;
+            font-size: 15px; font-weight: bold; border-radius: 8px; cursor: pointer;
+            text-transform: uppercase; transition: background 0.2s, transform 0.1s;
+            box-shadow: 0 4px 12px rgba(230, 126, 34, 0.25);
+        }
+        .action-button:hover { background: #d35400; }
+        .action-button:active { transform: scale(0.98); }
+
+        /* DATASHEET MATRIKS DATA */
+        .datasheet-container {
+            background: #f8f9fa; border-radius: 10px; padding: 15px; font-size: 12px;
+            border: 1px solid var(--border-color);
+        }
+        .datasheet-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .datasheet-table th { color: var(--primary); border-bottom: 2px solid var(--border-color); padding: 8px; font-weight: 600; }
+        .datasheet-table td { padding: 8px; border-bottom: 1px solid #eaedf2; color: #57606f; }
+
+        /* Particle Bubble */
+        .bubble-trace {
+            position: absolute; bottom: -10px; width: 5px; height: 5px;
+            border-radius: 50%; animation: liftUp 2.5s infinite linear;
+        }
+        @keyframes liftUp {
+            0% { transform: translateY(0) scale(1); opacity: 0; }
+            30% { opacity: 0.6; }
+            100% { transform: translateY(-180px) scale(1.3); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="lab-wrapper">
+    <div class="lab-header">
+        <h1>Virtual High-Voltage Testing Laboratory</h1>
+        <p>Aparatus Analisis Karakteristik Dielektrik Media Isolasi Cair & Gas dengan Proteksi Trip Batas Aman</p>
+    </div>
+
+    <div class="navigation-tabs">
+        <div class="nav-tab active" id="tab-btn-oil" onclick="changeMedium('oil')">KOMPARTEMEN ISOLASI CAIR</div>
+        <div class="nav-tab" id="tab-btn-gas" onclick="changeMedium('gas')">KOMPARTEMEN ISOLASI GAS / VAKUM</div>
+    </div>
+
+    <div class="grid-panel">
+        <div class="viewport-container">
+            <div class="dual-screen">
+                <div class="view-box">
+                    <div class="view-label">Konteks Sistem: Gardu Induk SUTET (Macro)</div>
+                    <div class="shock-blitz" id="blitz-substation"></div>
+                    <div class="substation-view" id="substation-cam">
+                        <div class="substation-structure">
+                            <div class="pylon-frame"></div>
+                            <div class="pylon-frame right"></div>
+                            <div class="cross-arm"></div>
+                            <div class="overhead-wire"></div>
+                            <div class="overhead-wire right-side"></div>
+                            
+                            <div class="conservator-tank"></div>
+                            <div class="transformer-real">
+                                <div class="radiator-fins"></div>
+                                <div class="radiator-fins right"></div>
+                            </div>
+                            <div class="transformer-bushing-premium">
+                                <div class="bushing-cap"></div>
+                            </div>
+                            <div class="substation-spark" id="sub-spark"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="view-box" style="background: #eef2f7;">
+                    <div class="view-label">Kamera Internal Elektroda (Micro)</div>
+                    <div class="shock-blitz" id="blitz-screen"></div>
+                    
+                    <div class="bejana-zoom-container" id="bejana-cam">
+                        <div class="test-vessel" id="vessel-vessel">
+                            <div class="vessel-cap"></div>
+                            <div class="fluid-line">MAX FLUID LEVEL</div>
+                            
+                            <div class="shaft-assembly left"></div>
+                            <div class="shaft-assembly right"></div>
+                            
+                            <div class="active-electrode left" id="el-left"></div>
+                            <div class="active-electrode right" id="el-right"></div>
+                            
+                            <div class="discharge-spark" id="spark-arc"></div>
+                            <div id="particle-cloud"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="datasheet-container">
+                <table class="datasheet-table">
+                    <thead>
+                        <tr>
+                            <th>Parameter Sifat Isolasi</th>
+                            <th>Karakteristik Nominal</th>
+                            <th>Global Warming Potential (GWP)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Kekuatan Dielektrik Dasar ($E_{bd}$)</td>
+                            <td id="data-bd">-</td>
+                            <td id="data-gwp" rowspan="3" style="text-align: center; font-weight: bold; background: #fff5f5; color: #e74c3c; vertical-align: middle; border-left: 1px solid var(--border-color);">-</td>
+                        </tr>
+                        <tr>
+                            <td>Titik Nyala Termal (Flash Point)</td>
+                            <td id="data-flash">-</td>
+                        </tr>
+                        <tr>
+                            <td>Klasifikasi Mekanisme Viskositas</td>
+                            <td id="data-visc">-</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="control-dashboard">
+            <div class="telemetry-grid">
+                <div class="readout-card">
+                    <div class="readout-title" id="lbl-instrument">Tegangan Output ($V_{rms}$)</div>
+                    <div class="readout-num" id="val-instrument">0.0 <span style="font-size:14px; color:#7f8c8d;">kV</span></div>
+                </div>
+                <div class="readout-card">
+                    <div class="readout-title">Status Dielektrik</div>
+                    <div class="readout-num" id="val-status" style="font-size:14px; color:#27ae60; padding-top:4px;">Isolasi Normal</div>
+                </div>
+            </div>
+
+            <div class="scope-card">
+                <div class="readout-title" style="margin-bottom:6px; color:#bdc3c7; font-size:10px;">Waveform Generator ($V/t$ Curve)</div>
+                <div class="scope-screen">
+                    <div class="scope-gridline"></div>
+                    <div class="scope-wave" id="scope-progress"></div>
+                </div>
+            </div>
+
+            <div class="parameter-section" style="border-left: 4px solid #e67e22;">
+                <h3>Sistem Proteksi Trafo (Batas Aman)</h3>
+                <div class="menu-row">
+                    <label>Batas Maksimum Tegangan Injeksi Alat Uji (Trip Overload): <span id="txt-trip-limit">50</span> kV</label>
+                    <input type="range" id="rng-trip-limit" min="10" max="120" step="5" value="50" oninput="document.getElementById('txt-trip-limit').innerText = this.value">
+                    <small style="color:#7f8c8d; font-size:10px; display:block; margin-top:4px;">*Jika sela isolasi sanggup menahan tegangan di atas batas ini, maka kondisi dinilai AMAN/NORMAL dan alat akan otomatis mati tanpa ledakan.</small>
+                </div>
+            </div>
+
+            <div class="parameter-section" id="group-oil">
+                <h3>Konfigurasi Media Cair</h3>
+                <div class="menu-row">
+                    <label>Jenis Sampel Cairan Isolasi:</label>
+                    <select id="sel-oil-type" onchange="applyVisualConfig()">
+                        <option value="pure">Minyak Transformator Baru (Isolasi Murni)</option>
+                        <option value="ester">Synthetic Ester Bio-Degradable</option>
+                        <option value="water">Minyak Terkontaminasi Air (Lembap)</option>
+                        <option value="carbon">Minyak Rusak Terbakar / Karbonisasi</option>
+                    </select>
+                </div>
+                <div class="menu-row">
+                    <label>Geometri Bentuk Ujung Elektroda:</label>
+                    <select id="sel-oil-geometry" onchange="applyVisualConfig()">
+                        <option value="sphere">Elektroda Bola - Bola (Standard Uji IEC)</option>
+                        <option value="plane">Elektroda Bidang - Bidang (Medan Homogen)</option>
+                        <option value="needle">Elektroda Jarum - Bidang (Stres Medan Tinggi)</option>
+                    </select>
+                </div>
+                <div class="menu-row">
+                    <label>Jarak Sela Elektroda (Gap): <span id="txt-gap">2.5</span> mm</label>
+                    <input type="range" id="rng-gap" min="1.0" max="5.0" step="0.5" value="2.5" oninput="applyVisualConfig()">
+                </div>
+            </div>
+
+            <div class="parameter-section" id="group-gas" style="display:none;">
+                <h3>Konfigurasi Media Gas & Vakum</h3>
+                <div class="menu-row">
+                    <label>Jenis Gas Insulasi:</label>
+                    <select id="sel-gas-type" onchange="applyVisualConfig()">
+                        <option value="air">Gas Udara Bebas (Atmosfer Alami)</option>
+                        <option value="sf6">Gas Sulfur Hexafluorida ($SF_6$)</option>
+                        <option value="eco">Gas Campuran Eco ($CO_2 + N_2$)</option>
+                        <option value="vacuum">Hampa Udara Ruang Vakum</option>
+                    </select>
+                </div>
+                <div class="menu-row">
+                    <label>Tekanan Gas Tabung: <span id="txt-press">1.0</span> Bar</label>
+                    <input type="range" id="rng-press" min="0.5" max="5.0" step="0.5" value="1.0" oninput="applyVisualConfig()">
+                </div>
+                <div class="menu-row">
+                    <label>Suhu Termal Lingkungan: <span id="txt-temp">27</span> °C</label>
+                    <input type="range" id="rng-temp" min="20" max="100" step="5" value="27" oninput="applyVisualConfig()">
+                </div>
+            </div>
+
+            <button class="action-button" id="main-btn" onclick="executionToggle()">Mulai Pengujian</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let activeTab = 'oil';
+    let runtimeActive = false;
+    let clockInterval;
+    let calculatedVoltage = 0;
+
+    const referenceSpecs = {
+        'pure':   { bd: 26, flash: '148°C', visc: 'Standard Rendah', gwp: 'Potensi Sedang' },
+        'ester':  { bd: 30, flash: '312°C', visc: 'Tinggi Kental',   gwp: '0 (Netral)' },
+        'water':  { bd: 9,  flash: '135°C', visc: 'Standard',        gwp: 'Potensi Sedang' },
+        'carbon': { bd: 13, flash: '120°C', visc: 'Standard',        gwp: 'Potensi Sedang' },
+        'air':    { bd: 3.2,flash: 'N/A',   visc: 'Gas Rendah',      gwp: '0 (Netral)' },
+        'sf6':    { bd: 9.2,flash: 'N/A',   visc: 'Gas Padat',       gwp: '23.500 (Tinggi)' },
+        'eco':    { bd: 6.5,flash: 'N/A',   visc: 'Gas Rendah',      gwp: '< 1 (Aman)' },
+        'vacuum': { bd: 35, flash: 'N/A',   visc: 'Nol (Hampa)',     gwp: '0 (Netral)' }
+    };
+
+    function changeMedium(tabName) {
+        if(runtimeActive) return;
+        activeTab = tabName;
+        document.getElementById('tab-btn-oil').classList.toggle('active', tabName === 'oil');
+        document.getElementById('tab-btn-gas').classList.toggle('active', tabName === 'gas');
+        document.getElementById('group-oil').style.display = tabName === 'oil' ? 'block' : 'none';
+        document.getElementById('group-gas').style.display = tabName === 'gas' ? 'block' : 'none';
+        
+        document.getElementById('lbl-instrument').innerText = tabName === 'oil' ? 'Tegangan Uji (Vrms)' : 'Tegangan Spark (Paschen)';
+        clearSimulation();
+    }
+
+    function applyVisualConfig() {
+        if(runtimeActive) return;
+        
+        const vessel = document.getElementById('vessel-vessel');
+        const cloud = document.getElementById('particle-cloud');
+        const elLeft = document.getElementById('el-left');
+        const elRight = document.getElementById('el-right');
+        const spark = document.getElementById('spark-arc');
+        const bejanaCam = document.getElementById('bejana-cam');
+        
+        cloud.innerHTML = '';
+        
+        if (activeTab === 'oil') {
+            const type = document.getElementById('sel-oil-type').value;
+            const geometry = document.getElementById('sel-oil-geometry').value;
+            const gap = parseFloat(document.getElementById('rng-gap').value);
+            
+            document.getElementById('txt-gap').innerText = gap.toFixed(1);
+            
+            let zoomFactor = 1 + (5.0 - gap) * 0.12; 
+            bejanaCam.style.transform = `scale(${zoomFactor})`;
+            
+            let bgColor = 'var(--fluid-mineral)';
+            if(type === 'ester') bgColor = 'var(--fluid-ester)';
+            if(type === 'water') bgColor = 'var(--fluid-dirty-water)';
+            if(type === 'carbon') bgColor = 'var(--fluid-dirty-carbon)';
+            vessel.style.background = bgColor;
+            
+            elLeft.className = 'active-electrode left el-shape-' + geometry;
+            elRight.className = 'active-electrode right el-shape-' + geometry;
+            
+            const shiftValue = (5.0 - gap) * 12;
+            elLeft.style.transform = `translateX(${shiftValue}px)`;
+            elRight.style.transform = `translateX(-${shiftValue}px)`;
+            
+            const calculatedWidth = 180 - (shiftValue * 2);
+            spark.style.width = `${calculatedWidth}px`;
+            
+            if(type === 'water' || type === 'carbon') {
+                for(let i=0; i<20; i++) {
+                    let b = document.createElement('div');
+                    b.className = 'bubble-trace';
+                    b.style.left = (Math.random() * 50 + 25) + '%';
+                    b.style.animationDelay = (Math.random() * 2) + 's';
+                    b.style.width = b.style.height = (Math.random() * 4 + 2) + 'px';
+                    b.style.background = type === 'water' ? 'rgba(52, 152, 219, 0.5)' : 'rgba(0,0,0,0.5)';
+                    cloud.appendChild(b);
+                }
+            }
+            renderDatasheet(type);
+        } else {
+            const gas = document.getElementById('sel-gas-type').value;
+            const pressure = parseFloat(document.getElementById('rng-press').value);
+            const temp = document.getElementById('rng-temp').value;
+            
+            document.getElementById('txt-press').innerText = pressure.toFixed(1);
+            document.getElementById('txt-temp').innerText = temp;
+            
+            bejanaCam.style.transform = 'scale(1)';
+            
+            let bgColor = 'var(--gas-air)';
+            if(gas === 'sf6') bgColor = 'var(--gas-sf6)';
+            if(gas === 'eco') bgColor = 'var(--gas-eco)';
+            if(gas === 'vacuum') bgColor = 'var(--gas-vacuum)';
+            vessel.style.background = bgColor;
+            
+            elLeft.className = 'active-electrode left el-shape-sphere';
+            elRight.className = 'active-electrode right el-shape-sphere';
+            elLeft.style.transform = 'translateX(24px)';
+            elRight.style.transform = 'translateX(-24px)';
+            spark.style.width = '132px';
+            
+            renderDatasheet(gas);
+        }
+    }
+
+    function renderDatasheet(key) {
+        const item = referenceSpecs[key];
+        document.getElementById('data-bd').innerText = item.bd + ' kV/mm';
+        document.getElementById('data-flash').innerText = item.flash;
+        document.getElementById('data-visc').innerText = item.visc;
+        document.getElementById('data-gwp').innerText = item.gwp;
+    }
+
+    function clearSimulation() {
+        clearInterval(clockInterval);
+        runtimeActive = false;
+        calculatedVoltage = 0;
+        
+        document.getElementById('main-btn').innerText = "Mulai Pengujian";
+        document.getElementById('main-btn').style.background = "var(--accent-orange)";
+        document.getElementById('val-instrument').innerHTML = `0.0 <span style="font-size:14px; color:#7f8c8d;">kV</span>`;
+        document.getElementById('val-status').innerText = "Isolasi Normal";
+        document.getElementById('val-status').style.color = "#27ae60";
+        document.getElementById('spark-arc').classList.remove('ignited');
+        document.getElementById('sub-spark').classList.remove('ignited');
+        document.getElementById('substation-cam').classList.remove('zoom-out-effect');
+        document.getElementById('scope-progress').style.width = '0%';
+        applyVisualConfig();
+    }
+
+    function executionToggle() {
+        if(runtimeActive) { clearSimulation(); return; }
+        
+        runtimeActive = true;
+        document.getElementById('main-btn').innerText = "Reset Alat Uji";
+        document.getElementById('main-btn').style.background = "#7f8c8d";
+        document.getElementById('val-status').innerText = "Penaikan Tegangan...";
+        document.getElementById('val-status').style.color = "#2980b9";
+        
+        const tripLimit = parseFloat(document.getElementById('rng-trip-limit').value);
+        
+        // Dapatkan Nilai Batas Breakdown Sebenarnya
+        let breakdownThreshold = 0;
+        if(activeTab === 'oil') {
+            const type = document.getElementById('sel-oil-type').value;
+            const geometry = document.getElementById('sel-oil-geometry').value;
+            const gap = parseFloat(document.getElementById('rng-gap').value);
+            breakdownThreshold = referenceSpecs[type].bd * gap;
+            if(geometry === 'needle') breakdownThreshold *= 0.65;
+            if(geometry === 'plane') breakdownThreshold *= 1.15;
+        } else {
+            const gas = document.getElementById('sel-gas-type').value;
+            const pressure = parseFloat(document.getElementById('rng-press').value);
+            const temp = parseInt(document.getElementById('rng-temp').value);
+            breakdownThreshold = referenceSpecs[gas].bd * 7 * pressure * (300 / (273 + temp));
+            if (gas === 'vacuum') breakdownThreshold = 85 / (pressure > 1 ? pressure * 1.2 : 1);
+        }
+
+        runCoreInjections(breakdownThreshold, tripLimit);
+    }
+
+    function runCoreInjections(breakdownTarget, tripLimit) {
+        const increment = activeTab === 'oil' ? 1.2 : 1.8;
+        
+        clockInterval = setInterval(() => {
+            calculatedVoltage += increment;
+            
+            // Mengatur grafik osiloskop relatif terhadap batas trip limit yang ditentukan user
+            let percentage = (calculatedVoltage / tripLimit) * 100;
+            document.getElementById('scope-progress').style.width = Math.min(percentage, 100) + '%';
+            document.getElementById('val-instrument').innerHTML = `${calculatedVoltage.toFixed(1)} <span style="font-size:14px; color:#7f8c8d;">kV</span>`;
+            
+            // KONDISI 1: Terjadi Kegagalan Dielektrik Terlebih Dahulu (BREAKDOWN)
+            if(calculatedVoltage >= breakdownTarget && breakdownTarget <= tripLimit) {
+                clearInterval(clockInterval);
+                executeBreakdownEffect();
+            } 
+            // KONDISI 2: Tegangan Berhasil Mencapai Batas Uji Aman Tanpa Tembus (NORMAL / AMAN)
+            else if (calculatedVoltage >= tripLimit) {
+                clearInterval(clockInterval);
+                executeNormalSafeEffect();
+            }
+        }, 40);
+    }
+
+    function executeBreakdownEffect() {
+        document.getElementById('spark-arc').classList.add('ignited');
+        document.getElementById('sub-spark').classList.add('ignited');
+        document.getElementById('substation-cam').classList.add('zoom-out-effect');
+        
+        document.getElementById('val-status').innerText = "TEMBUS / BREAKDOWN!";
+        document.getElementById('val-status').style.color = "var(--breakdown-red)";
+        
+        const blitz1 = document.getElementById('blitz-screen');
+        const blitz2 = document.getElementById('blitz-substation');
+        blitz1.style.opacity = '0.8';
+        blitz2.style.opacity = '0.8';
+        setTimeout(() => { blitz1.style.opacity = '0'; blitz2.style.opacity = '0'; }, 150);
+    }
+
+    function executeNormalSafeEffect() {
+        // Kondisi jika media isolasi lolos uji standar / aman dari breakdown
+        document.getElementById('val-status').innerText = "AMAN (PASSED) - TRIP PROTEKSI";
+        document.getElementById('val-status').style.color = "#27ae60";
+        document.getElementById('main-btn').style.background = "#27ae60";
+    }
+
+    applyVisualConfig();
+</script>
+
+</body>
+</html>
